@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>30-Day Mood Tracker - Every Day Dose</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100">
+    <div id="app"></div>
+
+    <script>
+        const App = {
+            data: {
+                entries: {},
+                currentDay: 1,
+                showSummary: false
+            },
+            
+            moods: [
+                { emoji: '😄', label: 'Amazing', value: 5, color: 'bg-green-500' },
+                { emoji: '🙂', label: 'Good', value: 4, color: 'bg-lime-500' },
+                { emoji: '😐', label: 'Okay', value: 3, color: 'bg-yellow-500' },
+                { emoji: '😕', label: 'Meh', value: 2, color: 'bg-orange-500' },
+                { emoji: '😢', label: 'Low', value: 1, color: 'bg-red-500' }
+            ],
+            
+            benefits: [
+                'Increased Focus',
+                'Better Energy',
+                'Less Jitters',
+                'Improved Mood',
+                'Better Sleep',
+                'Less Anxiety'
+            ],
+
+            init() {
+                this.loadData();
+                this.render();
+            },
+
+            loadData() {
+                const saved = localStorage.getItem('mood-tracker-data');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    this.data.entries = parsed.entries || {};
+                    this.data.currentDay = parsed.currentDay || 1;
+                }
+            },
+
+            saveData() {
+                localStorage.setItem('mood-tracker-data', JSON.stringify({
+                    entries: this.data.entries,
+                    currentDay: this.data.currentDay
+                }));
+            },
+
+            handleMoodSelect(day, mood) {
+                if (!this.data.entries[day]) this.data.entries[day] = {};
+                this.data.entries[day].mood = mood.value;
+                this.data.entries[day].moodLabel = mood.label;
+                this.saveData();
+                this.render();
+            },
+
+            handleBenefitToggle(day, benefit) {
+                if (!this.data.entries[day]) this.data.entries[day] = {};
+                if (!this.data.entries[day].benefits) this.data.entries[day].benefits = [];
+                
+                const benefits = this.data.entries[day].benefits;
+                const index = benefits.indexOf(benefit);
+                
+                if (index > -1) {
+                    benefits.splice(index, 1);
+                } else {
+                    benefits.push(benefit);
+                }
+                
+                this.saveData();
+                this.render();
+            },
+
+            handleNotesChange(day, notes) {
+                if (!this.data.entries[day]) this.data.entries[day] = {};
+                this.data.entries[day].notes = notes;
+                this.saveData();
+            },
+
+            setCurrentDay(day) {
+                this.data.currentDay = day;
+                this.saveData();
+                this.render();
+            },
+
+            toggleSummary() {
+                this.data.showSummary = !this.data.showSummary;
+                this.render();
+            },
+
+            calculateStats() {
+                const completedDays = Object.keys(this.data.entries).filter(day => this.data.entries[day].mood).length;
+                const moodValues = Object.values(this.data.entries).filter(e => e.mood).map(e => e.mood);
+                const avgMood = moodValues.length > 0 
+                    ? (moodValues.reduce((a, b) => a + b, 0) / moodValues.length).toFixed(1)
+                    : 0;
+                
+                const benefitCounts = {};
+                Object.values(this.data.entries).forEach(entry => {
+                    (entry.benefits || []).forEach(benefit => {
+                        benefitCounts[benefit] = (benefitCounts[benefit] || 0) + 1;
+                    });
+                });
+                
+                const topBenefits = Object.entries(benefitCounts)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3);
+
+                return { completedDays, avgMood, topBenefits };
+            },
+
+            exportData() {
+                const stats = this.calculateStats();
+                let exportText = '=== 30-DAY EVERY DAY DOSE TRACKER ===\n\n';
+                exportText += `Completed Days: ${stats.completedDays}/30\n`;
+                exportText += `Average Mood: ${stats.avgMood}/5\n\n`;
+                exportText += '=== DAILY LOG ===\n\n';
+                
+                for (let i = 1; i <= 30; i++) {
+                    const entry = this.data.entries[i];
+                    if (entry && entry.mood) {
+                        exportText += `Day ${i}: ${entry.moodLabel || 'N/A'}\n`;
+                        if (entry.benefits && entry.benefits.length > 0) {
+                            exportText += `Benefits: ${entry.benefits.join(', ')}\n`;
+                        }
+                        if (entry.notes) {
+                            exportText += `Notes: ${entry.notes}\n`;
+                        }
+                        exportText += '\n';
+                    }
+                }
+                
+                const blob = new Blob([exportText], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'everyday-dose-tracker.txt';
+                a.click();
+            },
+
+            resetTracker() {
+                if (confirm('Are you sure you want to reset your tracker? This cannot be undone.')) {
+                    this.data.entries = {};
+                    this.data.currentDay = 1;
+                    localStorage.removeItem('mood-tracker-data');
+                    this.render();
+                }
+            },
+
+            render() {
+                const stats = this.calculateStats();
+                const currentEntry = this.data.entries[this.data.currentDay] || {};
+                
+                document.getElementById('app').innerHTML = `
+                    <div class="p-4 md:p-8">
+                        <div class="max-w-5xl mx-auto">
+                            <!-- Header -->
+                            <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8 mb-6">
+                                <div class="flex items-center justify-between mb-4 flex-wrap gap-4">
+                                    <div class="flex items-center gap-3">
+                                        <svg class="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                                        </svg>
+                                        <div>
+                                            <h1 class="text-3xl font-bold text-gray-800">30-Day Mood Tracker</h1>
+                                            <p class="text-gray-600">Track your Every Day Dose journey</p>
+                                        </div>
+                                    </div>
+                                    <button onclick="App.toggleSummary()" class="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                                        </svg>
+                                        Summary
+                                    </button>
+                                </div>
+
+                                ${this.data.showSummary ? `
+                                    <div class="mt-6 p-6 bg-gradient-to-r from-amber-100 to-orange-100 rounded-xl">
+                                        <h3 class="text-xl font-bold text-gray-800 mb-4">Your Progress</h3>
+                                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                                            <div class="bg-white p-4 rounded-lg">
+                                                <div class="text-3xl font-bold text-amber-600">${stats.completedDays}/30</div>
+                                                <div class="text-sm text-gray-600">Days Tracked</div>
+                                            </div>
+                                            <div class="bg-white p-4 rounded-lg">
+                                                <div class="text-3xl font-bold text-amber-600">${stats.avgMood}/5</div>
+                                                <div class="text-sm text-gray-600">Average Mood</div>
+                                            </div>
+                                            <div class="bg-white p-4 rounded-lg">
+                                                <div class="text-3xl font-bold text-amber-600">${((stats.completedDays/30)*100).toFixed(0)}%</div>
+                                                <div class="text-sm text-gray-600">Complete</div>
+                                            </div>
+                                        </div>
+                                        ${stats.topBenefits.length > 0 ? `
+                                            <div class="bg-white p-4 rounded-lg">
+                                                <div class="font-semibold text-gray-700 mb-2">Top Benefits Experienced:</div>
+                                                ${stats.topBenefits.map(([benefit, count]) => `
+                                                    <div class="text-sm text-gray-600">✓ ${benefit} (${count} days)</div>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- Day Selector -->
+                            <div class="bg-white rounded-2xl shadow-xl p-6 mb-6">
+                                <div class="flex items-center justify-between mb-4 flex-wrap gap-4">
+                                    <h2 class="text-xl font-bold text-gray-800">Select Day to Track</h2>
+                                    <div class="flex gap-2">
+                                        <button onclick="App.exportData()" class="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                            </svg>
+                                            Export
+                                        </button>
+                                        <button onclick="App.resetTracker()" class="px-3 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm">
+                                            Reset
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-5 md:grid-cols-10 gap-2">
+                                    ${Array.from({length: 30}, (_, i) => {
+                                        const day = i + 1;
+                                        const hasEntry = this.data.entries[day]?.mood;
+                                        return `
+                                            <button
+                                                onclick="App.setCurrentDay(${day})"
+                                                class="p-3 rounded-lg font-semibold transition-all ${
+                                                    this.data.currentDay === day
+                                                        ? 'bg-amber-600 text-white shadow-lg scale-110'
+                                                        : hasEntry
+                                                        ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                                }"
+                                            >
+                                                ${day}
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Current Day Tracker -->
+                            <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+                                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                                    <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                    </svg>
+                                    Day ${this.data.currentDay}
+                                </h2>
+
+                                <!-- Mood Selection -->
+                                <div class="mb-8">
+                                    <h3 class="text-lg font-semibold text-gray-700 mb-4">How do you feel today?</h3>
+                                    <div class="grid grid-cols-5 gap-3">
+                                        ${this.moods.map(mood => `
+                                            <button
+                                                onclick="App.handleMoodSelect(${this.data.currentDay}, ${JSON.stringify(mood).replace(/"/g, '&quot;')})"
+                                                class="p-4 rounded-xl border-2 transition-all hover:scale-105 ${
+                                                    currentEntry.mood === mood.value
+                                                        ? `${mood.color} border-gray-800 shadow-lg`
+                                                        : 'border-gray-200 hover:border-gray-300'
+                                                }"
+                                            >
+                                                <div class="text-4xl mb-2">${mood.emoji}</div>
+                                                <div class="text-xs font-medium text-gray-700">${mood.label}</div>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+
+                                <!-- Benefits -->
+                                <div class="mb-8">
+                                    <h3 class="text-lg font-semibold text-gray-700 mb-4">Benefits noticed today:</h3>
+                                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                        ${this.benefits.map(benefit => {
+                                            const isSelected = currentEntry.benefits?.includes(benefit);
+                                            return `
+                                                <button
+                                                    onclick="App.handleBenefitToggle(${this.data.currentDay}, '${benefit}')"
+                                                    class="p-3 rounded-lg border-2 transition-all text-sm font-medium ${
+                                                        isSelected
+                                                            ? 'bg-amber-600 text-white border-amber-600 shadow-md'
+                                                            : 'border-gray-200 text-gray-700 hover:border-amber-300'
+                                                    }"
+                                                >
+                                                    ${benefit}
+                                                </button>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+
+                                <!-- Notes -->
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-700 mb-4">Notes (optional):</h3>
+                                    <textarea
+                                        id="notes-${this.data.currentDay}"
+                                        oninput="App.handleNotesChange(${this.data.currentDay}, this.value)"
+                                        placeholder="How did the coffee taste? Any other observations?"
+                                        class="w-full p-4 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none resize-none"
+                                        rows="4"
+                                    >${currentEntry.notes || ''}</textarea>
+                                </div>
+                            </div>
+
+                            <!-- Footer -->
+                            <div class="mt-6 text-center text-gray-600 text-sm">
+                                <p>Track your journey with Every Day Dose Mushroom Coffee</p>
+                                <p class="mt-1">🍄 Powered by nature's finest ingredients</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        };
+
+        // Initialize app when page loads
+        document.addEventListener('DOMContentLoaded', () => App.init());
+    </script>
+</body>
+</html>
